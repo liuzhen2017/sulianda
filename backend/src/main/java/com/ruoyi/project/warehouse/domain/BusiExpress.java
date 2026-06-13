@@ -26,6 +26,18 @@ public class BusiExpress extends BaseEntity
     @Excel(name = "快递名称")
     private String name;
 
+    /** 客户代码 */
+    @Excel(name = "客户代码")
+    private String customerCode;
+
+    /** 标识代码 */
+    @Excel(name = "标识代码")
+    private String identifyCode;
+
+    /** 通用渠道 */
+    @Excel(name = "通用渠道")
+    private String commonChannel;
+
     /** 授权账号 */
     @Excel(name = "授权账号")
     private String authorizationNo;
@@ -73,16 +85,47 @@ public class BusiExpress extends BaseEntity
     {
         return id;
     }
-    public void setName(String name) 
+    public void setName(String name)
     {
         this.name = name;
     }
 
-    public String getName() 
+    public String getName()
     {
         return name;
     }
-    public void setAuthorizationNo(String authorizationNo) 
+
+    public String getCustomerCode()
+    {
+        return customerCode;
+    }
+
+    public void setCustomerCode(String customerCode)
+    {
+        this.customerCode = customerCode;
+    }
+
+    public String getIdentifyCode()
+    {
+        return identifyCode;
+    }
+
+    public void setIdentifyCode(String identifyCode)
+    {
+        this.identifyCode = identifyCode;
+    }
+
+    public String getCommonChannel()
+    {
+        return commonChannel;
+    }
+
+    public void setCommonChannel(String commonChannel)
+    {
+        this.commonChannel = commonChannel;
+    }
+
+    public void setAuthorizationNo(String authorizationNo)
     {
         this.authorizationNo = authorizationNo;
     }
@@ -169,6 +212,9 @@ public class BusiExpress extends BaseEntity
         return new ToStringBuilder(this,ToStringStyle.MULTI_LINE_STYLE)
             .append("id", getId())
             .append("name", getName())
+            .append("customerCode", getCustomerCode())
+            .append("identifyCode", getIdentifyCode())
+            .append("commonChannel", getCommonChannel())
             .append("authorizationNo", getAuthorizationNo())
             .append("authorizationCode", getAuthorizationCode())
             .append("isEnable", getIsEnable())

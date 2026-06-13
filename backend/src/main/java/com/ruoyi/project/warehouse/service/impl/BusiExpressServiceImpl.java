@@ -156,10 +156,7 @@ public class BusiExpressServiceImpl extends ExpressServiceBaseService implements
 
     @Override
     public AjaxResult queryExpressFree(GetExpressFreeInput expressFreeInput) {
-
-
-
-        return AjaxResult.success(getBaseService(expressFreeInput.getExpressId()).queryExpressFree(expressFreeInput));
+        return getBaseService(expressFreeInput.getExpressId()).queryExpressFree(expressFreeInput);
     }
 
 
@@ -233,6 +230,12 @@ public class BusiExpressServiceImpl extends ExpressServiceBaseService implements
         }
         if (normalizedName.contains("华羽通") || normalizedName.contains("huayutong")) {
             return normalizedBean.contains("huayutong");
+        }
+        if (normalizedName.contains("17feia") || normalizedName.contains("feia")) {
+            return normalizedBean.contains("17feia");
+        }
+        if (normalizedName.contains("万邦") || normalizedName.contains("wanb") || normalizedName.contains("万邦速达")) {
+            return normalizedBean.contains("wanbang");
         }
         return false;
     }

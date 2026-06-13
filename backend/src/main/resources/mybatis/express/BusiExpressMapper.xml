@@ -6,7 +6,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     
     <resultMap type="BusiExpress" id="BusiExpressResult">
         <result property="id"    column="id"    />
+        <result property="identifyCode"    column="identify_code"    />
         <result property="name"    column="name"    />
+        <result property="customerCode"    column="customer_code"    />
         <result property="authorizationNo"    column="authorization_no"    />
         <result property="authorizationCode"    column="authorization_code"    />
         <result property="isEnable"    column="is_enable"    />
@@ -19,13 +21,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectBusiExpressVo">
-        select id, name, authorization_no, authorization_code, is_enable, api_url, created_date, updated_date, created_by, updated_by, dept_id from busi_express
+        select id, identify_code, name, customer_code, authorization_no, authorization_code, is_enable, api_url, common_channel, created_date, updated_date, created_by, updated_by, dept_id from busi_express
     </sql>
 
     <select id="selectBusiExpressList" parameterType="BusiExpress" resultMap="BusiExpressResult">
         <include refid="selectBusiExpressVo"/>
         <where>  
             <if test="name != null  and name != ''"> and name like concat('%', #{name}, '%')</if>
+            <if test="customerCode != null and customerCode != ''"> and customer_code = #{customerCode}</if>
+            <if test="identifyCode != null and identifyCode != ''"> and identify_code = #{identifyCode}</if>
             <if test="authorizationNo != null  and authorizationNo != ''"> and authorization_no = #{authorizationNo}</if>
             <if test="authorizationCode != null  and authorizationCode != ''"> and authorization_code = #{authorizationCode}</if>
             <if test="isEnable != null  and isEnable != ''"> and is_enable = #{isEnable}</if>
@@ -49,6 +53,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         insert into busi_express
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="name != null">name,</if>
+            <if test="customerCode != null">customer_code,</if>
+            <if test="identifyCode != null">identify_code,</if>
             <if test="authorizationNo != null">authorization_no,</if>
             <if test="authorizationCode != null">authorization_code,</if>
             <if test="isEnable != null">is_enable,</if>
@@ -61,6 +67,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="name != null">#{name},</if>
+            <if test="customerCode != null">#{customerCode},</if>
+            <if test="identifyCode != null">#{identifyCode},</if>
             <if test="authorizationNo != null">#{authorizationNo},</if>
             <if test="authorizationCode != null">#{authorizationCode},</if>
             <if test="isEnable != null">#{isEnable},</if>
@@ -77,10 +85,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update busi_express
         <trim prefix="SET" suffixOverrides=",">
             <if test="name != null">name = #{name},</if>
+            <if test="customerCode != null">customer_code = #{customerCode},</if>
+            <if test="identifyCode != null">identify_code = #{identifyCode},</if>
             <if test="authorizationNo != null">authorization_no = #{authorizationNo},</if>
             <if test="authorizationCode != null">authorization_code = #{authorizationCode},</if>
             <if test="isEnable != null">is_enable = #{isEnable},</if>
             <if test="apiUrl != null">api_url = #{apiUrl},</if>
+            <if test="commonChannel != null">common_channel = #{commonChannel},</if>
             <if test="createdDate != null">created_date = #{createdDate},</if>
             <if test="updatedDate != null">updated_date = #{updatedDate},</if>
             <if test="createdBy != null">created_by = #{createdBy},</if>

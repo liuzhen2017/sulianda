@@ -11,7 +11,8 @@ import com.ruoyi.project.warehouse.input.ExpressOrderInput;
 import com.ruoyi.project.warehouse.input.GetExpressFreeInput;
 import com.ruoyi.project.warehouse.input.PrintExpressInfoInput;
 import com.ruoyi.project.warehouse.output.CountryListVo;
-import com.ruoyi.project.warehouse.output.ExpressFreeOutput;
+import com.ruoyi.project.warehouse.output.ExpressFeeVo;
+import com.ruoyi.project.warehouse.output.ExpressFreeDetails;
 import com.ruoyi.project.warehouse.output.OrderResultOutput;
 import com.ruoyi.project.warehouse.output.PrintExpressOutput;
 import com.ruoyi.project.warehouse.service.ExpressServiceBaseService;
@@ -46,11 +47,19 @@ public class Express05YiDaServiceImpl extends ExpressServiceBaseService {
         Map<String,Object> dataMap =new HashMap<>();
         dataMap.put("country_code",expressFreeInput.getCountryCode());
         dataMap.put("weight",expressFreeInput.getWeight());
-        dataMap.put("cargoType","w");
+        dataMap.put("cargoType", org.apache.commons.lang3.StringUtils.equalsIgnoreCase("D", expressFreeInput.getCargoType()) ? "d" : "w");
         dataMap.put("shipping_method",expressFreeInput.getShippingMethod());
         String body = publicRequest(getBusiExpress(),dataMap,"feetrail");
-        ExpressFreeOutput expressFree = JSONObject.parseObject(body,ExpressFreeOutput.class);
-        return AjaxResult.success(expressFree);
+        List<ExpressFreeDetails> details = JSONUtil.toList(body, ExpressFreeDetails.class);
+        List<ExpressFeeVo> items = details.stream().map(item -> ExpressFeeVo.builder()
+                .name(item.getServiceCnName())
+                .cost(item.getTotalFee())
+                .remark(item.getRemark())
+                .build()).collect(java.util.stream.Collectors.toList());
+        return AjaxResult.success(ExpressFeeVo.builder()
+                .name(getBusiExpress().getName())
+                .items(items)
+                .build());
     }
 
     /**

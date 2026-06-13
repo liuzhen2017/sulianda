@@ -4,7 +4,9 @@ import cn.hutool.core.codec.Base64Decoder;
 import cn.hutool.core.util.URLUtil;
 import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONUtil;
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.sign.Md5Utils;
 import com.ruoyi.framework.config.RuoYiConfig;
 import com.ruoyi.framework.config.ServerConfig;
@@ -48,10 +50,40 @@ public class Express04YanWenServiceImpl extends ExpressServiceBaseService {
      * @return
      */
     public AjaxResult queryExpressFree(GetExpressFreeInput expressFreeInput) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("countryId", expressFreeInput.getCountryCode());
+        payload.put("weight", expressFreeInput.getWeight());
+        if (StringUtils.isNotEmpty(expressFreeInput.getShippingMethod())) {
+            payload.put("productTypeList", java.util.Collections.singletonList(expressFreeInput.getShippingMethod()));
+        }
+        if (StringUtils.isNotEmpty(expressFreeInput.getPostCode())) {
+            payload.put("postCode", expressFreeInput.getPostCode());
+        }
+        if (StringUtils.isNotEmpty(expressFreeInput.getLength())) {
+            payload.put("length", expressFreeInput.getLength());
+        }
+        if (StringUtils.isNotEmpty(expressFreeInput.getWidth())) {
+            payload.put("width", expressFreeInput.getWidth());
+        }
+        if (StringUtils.isNotEmpty(expressFreeInput.getHeight())) {
+            payload.put("high", expressFreeInput.getHeight());
+        }
+        if (StringUtils.isNotEmpty(expressFreeInput.getLocation())) {
+            payload.put("cityId", expressFreeInput.getLocation());
+        }
 
-        String body = publicRequest(getBusiExpress(), null, "feetrail");
-        ExpressFreeOutput expressFree = JSONObject.parseObject(body, ExpressFreeOutput.class);
-        return AjaxResult.success(expressFree);
+        String body = publicRequest(getBusiExpress(), payload, "calc.list");
+        java.util.List<java.util.Map> rows = JSON.parseArray(body, java.util.Map.class);
+        java.util.List<com.ruoyi.project.warehouse.output.ExpressFeeVo> items = rows.stream().map(item -> com.ruoyi.project.warehouse.output.ExpressFeeVo.builder()
+                .name(String.valueOf(item.get("productName")))
+                .cost(String.valueOf(item.get("rmbTotalMoney")))
+                .unit(String.valueOf(item.get("currency")))
+                .remark(item.get("referAging") == null ? null : String.valueOf(item.get("referAging")))
+                .build()).collect(java.util.stream.Collectors.toList());
+        return AjaxResult.success(com.ruoyi.project.warehouse.output.ExpressFeeVo.builder()
+                .name(getBusiExpress().getName())
+                .items(items)
+                .build());
     }
 
     /**
@@ -155,14 +187,13 @@ public class Express04YanWenServiceImpl extends ExpressServiceBaseService {
         queryInfo.put("method", type);
         queryInfo.put("format", "json");
         queryInfo.put("timestamp", timeMillis);
+        queryInfo.put("version", "V1.0");
 
-
+        String dataJson = JSONObject.toJSONString(obj == null ? java.util.Collections.emptyMap() : obj);
         StringBuffer signStr = new StringBuffer();
         signStr.append(busiExpress.getAuthorizationCode());
         signStr.append(busiExpress.getAuthorizationNo());
-
-
-        signStr.append(JSONObject.toJSONString(obj));
+        signStr.append(dataJson);
         signStr.append("json");
         signStr.append(type);
         signStr.append(timeMillis);
@@ -176,7 +207,7 @@ public class Express04YanWenServiceImpl extends ExpressServiceBaseService {
             throw new RuntimeException(e);
         }
         log.info("=====request info ={}========", JSONObject.toJSONString(queryInfo));
-        String resultStr = HttpUtil.post(base_url_prod + "/api/order?" + URLUtil.buildQuery(queryInfo, StandardCharsets.UTF_8), JSONObject.toJSONString(obj));
+        String resultStr = HttpUtil.post(base_url_prod + "/api/order?" + URLUtil.buildQuery(queryInfo, StandardCharsets.UTF_8), dataJson);
 
         Result result = JSONObject.parseObject(resultStr, Result.class);
         log.info("=====response info ={}========", JSONObject.toJSONString(resultStr));

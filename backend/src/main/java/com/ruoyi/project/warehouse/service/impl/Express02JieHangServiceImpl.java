@@ -70,7 +70,11 @@ public class Express02JieHangServiceImpl extends ExpressServiceBaseService {
         if(! countryListVoList.isEmpty()){
             return countryListVoList;
         }
-        List<String> channelData = FileUtil.readLines("./data/channel_code_02_jiehang.json", StandardCharsets.UTF_8);
+        java.io.InputStream inputStream = Express02JieHangServiceImpl.class.getClassLoader().getResourceAsStream("data/channel_code_02_jiehang.json");
+        if (inputStream == null) {
+            throw new RuntimeException("杰航渠道码资源不存在");
+        }
+        List<String> channelData = cn.hutool.core.io.IoUtil.readLines(inputStream, StandardCharsets.UTF_8, new ArrayList<>());
 
         for (String channel : channelData) {
             String[] split = channel.split(";");
