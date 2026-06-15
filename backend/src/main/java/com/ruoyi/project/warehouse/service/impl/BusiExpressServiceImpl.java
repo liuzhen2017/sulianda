@@ -130,7 +130,7 @@ public class BusiExpressServiceImpl extends ExpressServiceBaseService implements
             HttpServletRequest request = ((ServletRequestAttributes) (RequestContextHolder.currentRequestAttributes())).getRequest();
             expressId = request.getParameter("expressId");
             if (StringUtils.isEmpty(expressId)) {
-                expressId = "5";
+                expressId = "7";  // 默认使用佳邮物流（ID=7）
             }
         }
         BusiExpress express = selectBusiExpressById(Long.parseLong(expressId));

@@ -135,12 +135,8 @@ public class BusiOrderServiceImpl implements IBusiOrderService {
         for (BusiOrder busiOrder : busiOrderList) {
             try {
                 if (StringUtils.isEmpty(busiOrder.getConsigneeCountryCode()) && StringUtils.isNotEmpty(busiOrder.getCountryName())) {
-                    String countryName = busiOrder.getCountryName();
-                    List<CountryListVo> countryListVos = busiExpressService.queryCountryList(null);
-                    Optional<CountryListVo> first = countryListVos.stream().filter(countryListVo -> countryName.equals(countryListVo.getCnname()) || countryName.equalsIgnoreCase(countryListVo.getEnname()) || countryName.equalsIgnoreCase(countryListVo.getCode())).findFirst();
-                    if (first.isPresent()) {
-                        busiOrder.setConsigneeCountryCode(first.get().getCode());
-                    }
+                    // 导入时跳过渠道国家列表查询，允许后续手动选择渠道
+                    // 国家代码转换将在选择具体渠道后完成
                 }
 
                 String productName = busiOrder.getProductName();
@@ -658,9 +654,16 @@ public class BusiOrderServiceImpl implements IBusiOrderService {
             busiOrder.setExpressId(customer.getExpressId());
         }
         if (StringUtils.isEmpty(busiOrder.getConsigneeCountryCode()) && StringUtils.isNotEmpty(customer.getCountry())) {
-            List<CountryListVo> countryListVos = busiExpressService.queryCountryList(customer.getExpressId() == null ? null : String.valueOf(customer.getExpressId()));
-            Optional<CountryListVo> match = countryListVos.stream().filter(country -> customer.getCountry().equals(country.getCnname()) || customer.getCountry().equalsIgnoreCase(country.getEnname()) || customer.getCountry().equalsIgnoreCase(country.getCode())).findFirst();
-            match.ifPresent(country -> busiOrder.setConsigneeCountryCode(country.getCode()));
+            try {
+                List<CountryListVo> countryListVos = busiExpressService.queryCountryList(customer.getExpressId() == null ? null : String.valueOf(customer.getExpressId()));
+                if (countryListVos != null && !countryListVos.isEmpty()) {
+                    Optional<CountryListVo> match = countryListVos.stream().filter(country -> customer.getCountry().equals(country.getCnname()) || customer.getCountry().equalsIgnoreCase(country.getEnname()) || customer.getCountry().equalsIgnoreCase(country.getCode())).findFirst();
+                    match.ifPresent(country -> busiOrder.setConsigneeCountryCode(country.getCode()));
+                }
+            } catch (Exception e) {
+                // 国家列表查询失败时跳过，不阻断订单创建
+                log.debug("客户国家代码转换失败，跳过: {}", e.getMessage());
+            }
         }
     }
 
