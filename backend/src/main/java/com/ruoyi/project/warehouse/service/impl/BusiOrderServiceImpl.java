@@ -134,9 +134,18 @@ public class BusiOrderServiceImpl implements IBusiOrderService {
         StringBuilder failureMsg = new StringBuilder();
         for (BusiOrder busiOrder : busiOrderList) {
             try {
+                // 导入时跳过渠道国家列表查询，允许后续手动选择渠道
                 if (StringUtils.isEmpty(busiOrder.getConsigneeCountryCode()) && StringUtils.isNotEmpty(busiOrder.getCountryName())) {
-                    // 导入时跳过渠道国家列表查询，允许后续手动选择渠道
                     // 国家代码转换将在选择具体渠道后完成
+                }
+
+                // 清理电话号码：去除空格、横杠等特殊字符，限制长度
+                if (StringUtils.isNotEmpty(busiOrder.getConsigneeTelephone())) {
+                    String phone = busiOrder.getConsigneeTelephone().replaceAll("[\\s\\-\\(\\)\\+]", "");
+                    if (phone.length() > 20) {
+                        phone = phone.substring(0, 20);
+                    }
+                    busiOrder.setConsigneeTelephone(phone);
                 }
 
                 String productName = busiOrder.getProductName();
