@@ -44,3 +44,21 @@ nbdist/
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml
+
+# Backend
+backend/target/
+backend/logs/
+backend/.idea/
+backend/*.iml
+backend/.DS_Store
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-dev/
+frontend/.idea/
+frontend/.DS_Store
+
+# OS
+.DS_Store
+Thumbs.db
