@@ -49,17 +49,20 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
         }
 
         Map<String, Object> params = MapUtil.ofEntries(
-                Pair.of("handle_code", orderNo)
+                Pair.of("ProcessCode", orderNo)
         );
 
         try {
-            Map response = request("GET", "/api/parcels/label", params, null);
-            Map result = (Map) response.get("result");
+            Map response = request("GET", "/parcels/label", params, null);
+            Map data = (Map) response.get("Data");
 
             PrintExpressOutput output = new PrintExpressOutput();
-            if (result != null) {
-                output.setLableFile(String.valueOf(result.get("label_url")));
-                output.setLableFileType("pdf");
+            if (data != null) {
+                Object labelUrl = data.get("LabelUrl");
+                if (labelUrl != null) {
+                    output.setLableFile(String.valueOf(labelUrl));
+                    output.setLableFileType("pdf");
+                }
             }
             return Collections.singletonList(output);
         } catch (Exception e) {
@@ -70,14 +73,14 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
     @Override
     public List<CountryListVo> queryCountryList() {
         try {
-            Map response = request("GET", "/api/warehouses", null, null);
-            Object warehouses = response.get("warehouses");
-            if (warehouses instanceof List) {
-                List<Map> list = (List<Map>) warehouses;
+            Map response = request("GET", "/warehouses", null, null);
+            Object data = response.get("Data");
+            if (data instanceof List) {
+                List<Map> list = (List<Map>) data;
                 return list.stream().map(item -> CountryListVo.builder()
-                        .code(String.valueOf(item.get("warehouse_code")))
-                        .cnname(String.valueOf(item.get("warehouse_name")))
-                        .enname(String.valueOf(item.get("warehouse_name_en")))
+                        .code(String.valueOf(item.get("WarehouseCode")))
+                        .cnname(String.valueOf(item.get("WarehouseName")))
+                        .enname(String.valueOf(item.get("WarehouseNameEn")))
                         .build()).collect(Collectors.toList());
             }
         } catch (Exception e) {
@@ -89,15 +92,15 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
     @Override
     public List<CountryListVo> getShippingMethod() {
         try {
-            Map response = request("GET", "/api/services", null, null);
-            Object shippingMethods = response.get("shippingMethods");
-            if (shippingMethods instanceof List) {
-                List<Map> list = (List<Map>) shippingMethods;
+            Map response = request("GET", "/services", null, null);
+            Object data = response.get("Data");
+            if (data instanceof List) {
+                List<Map> list = (List<Map>) data;
                 return list.stream().map(item -> CountryListVo.builder()
-                        .code(String.valueOf(item.get("service_code")))
-                        .cnname(String.valueOf(item.get("service_name")))
-                        .enname(String.valueOf(item.get("service_name_en")))
-                        .note(String.valueOf(item.get("description")))
+                        .code(String.valueOf(item.get("ServiceCode")))
+                        .cnname(String.valueOf(item.get("ServiceName")))
+                        .enname(String.valueOf(item.get("ServiceNameEn")))
+                        .note(String.valueOf(item.get("Description")))
                         .build()).collect(Collectors.toList());
             }
         } catch (Exception e) {
@@ -111,85 +114,135 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
         if (input.getConsignee() == null) {
             throw new ServiceException("万邦物流创建订单缺少收件人信息");
         }
-        if (input.getShipper() == null) {
-            throw new ServiceException("万邦物流创建订单缺少发件人信息");
-        }
         if (input.getInvoice() == null || input.getInvoice().length == 0) {
             throw new ServiceException("万邦物流创建订单缺少报关信息");
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("reference_no", input.getReferenceNo());
-        payload.put("product_code", input.getShippingMethod());
-        payload.put("warehouse_code", "CN");
+        payload.put("ReferenceId", input.getReferenceNo());
+        payload.put("SellingPlatformOrder", null);
+        payload.put("ShippingMethod", input.getShippingMethod());
+        payload.put("WarehouseCode", "CN"); // 默认使用中国仓库
+        payload.put("ItemType", "SPX");
+        payload.put("TradeType", "B2C");
+        payload.put("WithBatteryType", "NOBattery");
+        payload.put("IsMPS", false);
+        payload.put("AllowRemoteArea", true);
+        payload.put("AutoConfirm", false);
 
-        // 收件人信息
-        payload.put("consignee_country_code", input.getConsignee().getConsigneeCountryCode());
-        payload.put("consignee_name", input.getConsignee().getConsigneeName());
-        payload.put("consignee_company", input.getConsignee().getConsigneeCompany());
-        payload.put("consignee_address", input.getConsignee().getConsigneeStreet());
-        payload.put("consignee_city", input.getConsignee().getConsigneeCity());
-        payload.put("consignee_province", input.getConsignee().getConsigneeProvince());
-        payload.put("consignee_post_code", input.getConsignee().getConsigneePostCode());
-        payload.put("consignee_phone", input.getConsignee().getConsigneeTelephone());
-        payload.put("consignee_mobile", input.getConsignee().getConsigneeMobile());
-        payload.put("consignee_email", input.getConsignee().getConsigneeEmail());
+        // 收件人信息 - 按照API文档格式
+        Map<String, Object> shippingAddress = new LinkedHashMap<>();
+        shippingAddress.put("Company", input.getConsignee().getConsigneeCompany());
+        shippingAddress.put("Street1", input.getConsignee().getConsigneeStreet());
+        shippingAddress.put("Street2", "");
+        shippingAddress.put("Street3", null);
+        shippingAddress.put("City", input.getConsignee().getConsigneeCity());
+        shippingAddress.put("Province", input.getConsignee().getConsigneeProvince());
+        shippingAddress.put("Country", "");
+        shippingAddress.put("CountryCode", input.getConsignee().getConsigneeCountryCode());
+        shippingAddress.put("Postcode", input.getConsignee().getConsigneePostCode());
+        shippingAddress.put("Contacter", input.getConsignee().getConsigneeName());
+        shippingAddress.put("Tel", input.getConsignee().getConsigneeTelephone());
+        shippingAddress.put("Email", input.getConsignee().getConsigneeEmail());
+        shippingAddress.put("TaxId", "");
+        payload.put("ShippingAddress", shippingAddress);
 
-        // 货物信息（从invoice中获取）
-        List<Map<String, Object>> items = new ArrayList<>();
+        // 货物信息（从invoice中获取）- 按照API文档格式
+        List<Map<String, Object>> itemDetails = new ArrayList<>();
+        double totalValue = 0.0;
         if (input.getInvoice() != null && input.getInvoice().length > 0) {
+            // 计算每个商品的平均重量
+            double orderWeight = parseDouble(input.getOrderWeight());
+            double avgWeight = input.getInvoice().length > 0 ? orderWeight / input.getInvoice().length : orderWeight;
+
             for (com.ruoyi.project.warehouse.input.ExpressOrderInvoiceInput invoice : input.getInvoice()) {
                 Map<String, Object> itemMap = new LinkedHashMap<>();
-                itemMap.put("sku", invoice.getSku());
-                itemMap.put("item_name", invoice.getInvoiceCnName());
-                itemMap.put("item_declared_name_en", invoice.getInvoiceEnName());
-                itemMap.put("item_declared_value", invoice.getInvoiceUnitCharge());
-                itemMap.put("quantity", invoice.getInvoiceQuantity());
-                itemMap.put("item_weight", input.getOrderWeight());
-                itemMap.put("hs_code", invoice.getHsCode());
-                itemMap.put("material", invoice.getInvoiceMaterial());
-                items.add(itemMap);
+                itemMap.put("GoodsId", StringUtils.defaultIfBlank(invoice.getSku(), ""));
+                itemMap.put("GoodsTitle", invoice.getInvoiceCnName());
+                itemMap.put("DeclaredNameEn", invoice.getInvoiceEnName());
+                itemMap.put("DeclaredNameCn", invoice.getInvoiceCnName());
+
+                // 解析单价和数量
+                double unitCharge = parseDouble(invoice.getInvoiceUnitCharge());
+                int quantity = parseInteger(invoice.getInvoiceQuantity());
+
+                // 声明价值
+                Map<String, Object> declaredValue = new LinkedHashMap<>();
+                declaredValue.put("Code", StringUtils.defaultIfBlank(invoice.getInvoiceCurrencyCode(), "USD"));
+                declaredValue.put("Value", unitCharge);
+                itemMap.put("DeclaredValue", declaredValue);
+
+                itemMap.put("WeightInKg", avgWeight);
+                itemMap.put("Quantity", quantity);
+                itemMap.put("HSCode", StringUtils.defaultIfBlank(invoice.getHsCode(), ""));
+                itemMap.put("CaseCode", "");
+                itemMap.put("SalesUrl", StringUtils.defaultIfBlank(invoice.getInvoiceUrl(), ""));
+                itemMap.put("IsSensitive", "Y".equalsIgnoreCase(invoice.getBattery()));
+                itemMap.put("Brand", "");
+                itemMap.put("Model", "");
+                itemMap.put("MaterialCn", StringUtils.defaultIfBlank(invoice.getInvoiceMaterial(), ""));
+                itemMap.put("MaterialEn", "");
+                itemMap.put("UsageCn", "");
+                itemMap.put("UsageEn", "");
+                itemDetails.add(itemMap);
+
+                // 累计总价值
+                totalValue += unitCharge * quantity;
             }
         }
-        payload.put("items", items);
+        payload.put("ItemDetails", itemDetails);
 
-        // 包裹信息
-        payload.put("weight", input.getOrderWeight());
-        payload.put("length", input.getOrderLength());
-        payload.put("width", input.getOrderHeight());
-        payload.put("height", input.getOrderHeight());
-        payload.put("pieces", input.getOrderPieces());
+        // 总价值
+        Map<String, Object> totalValueObj = new LinkedHashMap<>();
+        totalValueObj.put("Code", "USD");
+        totalValueObj.put("Value", totalValue);
+        payload.put("TotalValue", totalValueObj);
 
-        // 发件人信息
-        payload.put("shipper_name", input.getShipper().getShipperName());
-        payload.put("shipper_company", input.getShipper().getShipperCompany());
-        payload.put("shipper_address", input.getShipper().getShipperStreet());
-        payload.put("shipper_city", input.getShipper().getShipperCity());
-        payload.put("shipper_province", input.getShipper().getShipperProvince());
-        payload.put("shipper_post_code", input.getShipper().getShipperPostcode());
-        payload.put("shipper_phone", input.getShipper().getShipperTelephone());
-        payload.put("shipper_email", input.getShipper().getShipperEmail());
+        // 总体积
+        Map<String, Object> totalVolume = new LinkedHashMap<>();
+        totalVolume.put("Length", parseDouble(input.getOrderLength()));
+        totalVolume.put("Width", parseDouble(input.getOrderLength())); // 使用 length 作为 width 的默认值
+        totalVolume.put("Height", parseDouble(input.getOrderHeight()));
+        totalVolume.put("Unit", "CM");
+        payload.put("TotalVolume", totalVolume);
 
-        Map response = request("POST", "/api/parcels", null, payload);
-        Object resultObj = response.get("result");
-        Map result = null;
-        if (resultObj instanceof Map) {
-            result = (Map) resultObj;
-        } else if (resultObj instanceof List) {
-            List<Map> list = (List<Map>) resultObj;
-            if (!list.isEmpty()) {
-                result = list.get(0);
-            }
+        // 重量
+        payload.put("WeightInKg", parseDouble(input.getOrderWeight()));
+
+        // 备注
+        payload.put("Notes", StringUtils.defaultIfBlank(input.getOrder_info(), ""));
+        payload.put("BatchNo", "");
+        payload.put("TrackingNumber", "");
+
+        // 发件人信息 - 如果有提供
+        if (input.getShipper() != null) {
+            Map<String, Object> shipperInfo = new LinkedHashMap<>();
+            shipperInfo.put("Name", input.getShipper().getShipperName());
+            shipperInfo.put("Company", input.getShipper().getShipperCompany());
+            shipperInfo.put("Street1", input.getShipper().getShipperStreet());
+            shipperInfo.put("City", input.getShipper().getShipperCity());
+            shipperInfo.put("Province", input.getShipper().getShipperProvince());
+            shipperInfo.put("Postcode", input.getShipper().getShipperPostcode());
+            shipperInfo.put("CountryCode", "CN");
+            shipperInfo.put("Tel", input.getShipper().getShipperTelephone());
+            shipperInfo.put("Email", input.getShipper().getShipperEmail());
+            shipperInfo.put("TaxId", "");
+            payload.put("ShipperInfo", shipperInfo);
+        } else {
+            payload.put("ShipperInfo", null);
         }
 
-        if (result == null) {
+        Map response = request("POST", "/parcels", null, payload);
+        Map data = (Map) response.get("Data");
+
+        if (data == null) {
             throw new ServiceException("万邦物流创建订单失败，响应为空");
         }
 
         return OrderResultOutput.builder()
-                .orderId(String.valueOf(result.get("handle_code")))
-                .refrenceNo(String.valueOf(result.get("reference_no")))
-                .shippingMethodNo(String.valueOf(result.get("tracking_number")))
+                .orderId(String.valueOf(data.get("ProcessCode")))
+                .refrenceNo(String.valueOf(data.get("ReferenceId")))
+                .shippingMethodNo(String.valueOf(data.get("TrackingNumber")))
                 .build();
     }
 
@@ -230,9 +283,10 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
         log.info("万邦物流响应: {}", responseBody);
 
         Map response = JSON.parseObject(responseBody, Map.class);
-        Object success = response.get("success");
-        if (!(success instanceof Boolean) || !((Boolean) success)) {
-            String message = String.valueOf(response.getOrDefault("message", response.get("msg")));
+        Object succeeded = response.get("Succeeded");
+        if (!(succeeded instanceof Boolean) || !((Boolean) succeeded)) {
+            Object error = response.get("Error");
+            String message = error != null ? String.valueOf(error) : "未知错误";
             throw new ServiceException("万邦物流请求失败: " + message);
         }
         return response;
@@ -245,6 +299,36 @@ public class Express15WanBangServiceImpl extends ExpressServiceBaseService {
         }
         // 默认使用沙盒环境
         return SANDBOX_URL;
+    }
+
+    /**
+     * 解析字符串为double值
+     */
+    private double parseDouble(String value) {
+        if (StringUtils.isBlank(value)) {
+            return 0.0;
+        }
+        try {
+            return Double.parseDouble(value.trim());
+        } catch (NumberFormatException e) {
+            log.warn("无法解析数字值: {}", value);
+            return 0.0;
+        }
+    }
+
+    /**
+     * 解析字符串为int值
+     */
+    private int parseInteger(String value) {
+        if (StringUtils.isBlank(value)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            log.warn("无法解析整数值: {}", value);
+            return 0;
+        }
     }
 
     @Data
