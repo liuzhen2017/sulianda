@@ -106,6 +106,21 @@ VUE_APP_BASE_API = '/prod-api'
 
 ## 远程部署说明
 
+> **生产环境自 2026-12-02 起由 systemd 服务 `sulianda-warehouse` 管理**（`www` 用户、8444 端口、`druid` profile）。
+> 请使用根目录的 `deploy-prod.sh` 部署（支持 `--check` 只校验、`--rollback` 回滚）：
+>
+> ```bash
+> # 先构建：backend 下 mvn -DskipTests clean package；frontend 下 npm run build:prod
+> SULIANDA_SSH_PASSWORD='服务器密码' ./deploy-prod.sh          # 上传 → 校验 → 备份旧版 → 替换 → systemctl restart → 健康检查
+> SULIANDA_SSH_PASSWORD='服务器密码' ./deploy-prod.sh --check  # 只上传校验，不动线上
+> SULIANDA_SSH_PASSWORD='服务器密码' ./deploy-prod.sh --rollback
+> ```
+>
+> **不要再把旧的 `deploy.sh` 用于生产**：它用 root 身份 nohup 手动起进程、profile 写成 prod、jar 名和端口都不对，
+> 会让 systemd 服务因日志权限/数据源问题陷入崩溃重启。排障：`systemctl status sulianda-warehouse`、
+> `journalctl -u sulianda-warehouse -n 50`、`/www/wwwlogs/logs/sys-error.log`。
+> 有数据库变更时先在生产库执行 `backend/sql/` 下对应脚本，再部署 jar。
+
 ### 服务器信息
 
 - 前端域名: `https://www.sulianda.com.cn/`

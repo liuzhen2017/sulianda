@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.project.warehouse.mapper.BusiBoxMapper">
+
+    <resultMap type="BusiBox" id="BusiBoxResult">
+        <result property="id"    column="id"    />
+        <result property="boxNo"    column="box_no"    />
+        <result property="category"    column="category"    />
+        <result property="trackingNoAbroad"    column="tracking_no_abroad"    />
+        <result property="status"    column="status"    />
+        <result property="packageCount"    column="package_count"    />
+        <result property="custNames"    column="cust_names"    />
+        <result property="packDate"    column="pack_date"    />
+        <result property="outDate"    column="out_date"    />
+        <result property="remark"    column="remark"    />
+        <result property="createdDate"    column="created_date"    />
+        <result property="updatedDate"    column="updated_date"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="deptId"    column="dept_id"    />
+    </resultMap>
+
+    <sql id="selectBusiBoxVo">
+        select b.id, b.box_no, b.category, b.tracking_no_abroad, b.status, b.pack_date, b.out_date, b.remark,
+               b.created_date, b.updated_date, b.created_by, b.updated_by, b.dept_id,
+               (select count(0) from busi_package p where p.box_id = b.id) as package_count,
+               (select group_concat(distinct u.nick_name separator '、') from busi_package p
+                    left join sys_user u on u.user_id = p.cust_id where p.box_id = b.id) as cust_names
+        from busi_box b
+    </sql>
+
+    <select id="selectBusiBoxList" parameterType="BusiBox" resultMap="BusiBoxResult">
+        <include refid="selectBusiBoxVo"/>
+        <where>
+            <if test="boxNo != null  and boxNo != ''"> and b.box_no like concat('%', #{boxNo}, '%')</if>
+            <if test="category != null  and category != ''"> and b.category = #{category}</if>
+            <if test="trackingNoAbroad != null  and trackingNoAbroad != ''"> and b.tracking_no_abroad like concat('%', #{trackingNoAbroad}, '%')</if>
+            <if test="status != null  and status != ''"> and b.status = #{status}</if>
+            <if test="createdBy != null  and createdBy != ''"> and b.created_by like concat('%', #{createdBy}, '%')</if>
+            <if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 --> and b.created_date &gt;= concat(#{params.beginTime}, ' 00:00:00')</if>
+            <if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 --> and b.created_date &lt;= concat(#{params.endTime}, ' 23:59:59')</if>
+        </where>
+        order by b.created_date desc, b.id desc
+    </select>
+
+    <select id="selectBusiBoxById" parameterType="Long" resultMap="BusiBoxResult">
+        <include refid="selectBusiBoxVo"/>
+        where b.id = #{id}
+    </select>
+
+    <select id="selectBusiBoxByBoxNo" parameterType="String" resultMap="BusiBoxResult">
+        <include refid="selectBusiBoxVo"/>
+        where b.box_no = #{boxNo}
+    </select>
+
+    <select id="selectMaxBoxNoLike" resultType="String">
+        select max(box_no) from busi_box where box_no like concat(#{prefix}, '%')
+    </select>
+
+    <insert id="insertBusiBox" parameterType="BusiBox" useGeneratedKeys="true" keyProperty="id">
+        insert into busi_box (
+            box_no, category, tracking_no_abroad, status, pack_date, out_date, remark,
+            created_date, updated_date, created_by, updated_by, dept_id
+        ) values (
+            #{boxNo}, #{category}, #{trackingNoAbroad}, #{status}, #{packDate}, #{outDate}, #{remark},
+            #{createdDate}, #{updatedDate}, #{createdBy}, #{updatedBy}, #{deptId}
+        )
+    </insert>
+
+    <update id="updateBusiBox" parameterType="BusiBox">
+        update busi_box
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="category != null">category = #{category},</if>
+            <if test="trackingNoAbroad != null">tracking_no_abroad = #{trackingNoAbroad},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updatedDate != null">updated_date = #{updatedDate},</if>
+            <if test="updatedBy != null">updated_by = #{updatedBy},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="updateStatusByIds">
+        update busi_box
+        set status = #{status},
+        <choose>
+            <!-- 注意：单字符字面量要用双引号，'1' 会被 OGNL 当成 char 导致永不相等 -->
+            <when test='status == "1"'>out_date = #{operTime},</when>
+            <otherwise>out_date = null,</otherwise>
+        </choose>
+        updated_date = #{operTime}, updated_by = #{operName}
+        where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <delete id="deleteBusiBoxById" parameterType="Long">
+        delete from busi_box where id = #{id}
+    </delete>
+
+    <delete id="deleteBusiBoxByIds" parameterType="String">
+        delete from busi_box where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

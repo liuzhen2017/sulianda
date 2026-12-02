@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.project.warehouse.mapper.BusiPackageMapper">
+
+    <resultMap type="BusiPackage" id="BusiPackageResult">
+        <result property="id"    column="id"    />
+        <result property="trackingNo"    column="tracking_no"    />
+        <result property="expressCompany"    column="express_company"    />
+        <result property="custId"    column="cust_id"    />
+        <result property="custName"    column="cust_name"    />
+        <result property="custUserName"    column="cust_user_name"    />
+        <result property="status"    column="status"    />
+        <result property="photos"    column="photos"    />
+        <result property="boxId"    column="box_id"    />
+        <result property="boxNo"    column="box_no"    />
+        <result property="trackingNoAbroad"    column="tracking_no_abroad"    />
+        <result property="boxCategory"    column="box_category"    />
+        <result property="boxRemark"    column="box_remark"    />
+        <result property="inDate"    column="in_date"    />
+        <result property="inBy"    column="in_by"    />
+        <result property="outDate"    column="out_date"    />
+        <result property="remark"    column="remark"    />
+        <result property="createdDate"    column="created_date"    />
+        <result property="updatedDate"    column="updated_date"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="deptId"    column="dept_id"    />
+    </resultMap>
+
+    <sql id="selectBusiPackageVo">
+        select p.id, p.tracking_no, p.express_company, p.cust_id, u.nick_name as cust_name, u.user_name as cust_user_name,
+               p.status, p.photos, p.box_id, b.box_no, b.tracking_no_abroad, b.category as box_category, b.remark as box_remark,
+               p.in_date, p.in_by, p.out_date, p.remark, p.created_date, p.updated_date, p.created_by, p.updated_by, p.dept_id
+        from busi_package p
+        left join sys_user u on u.user_id = p.cust_id
+        left join busi_box b on b.id = p.box_id
+    </sql>
+
+    <select id="selectBusiPackageList" parameterType="BusiPackage" resultMap="BusiPackageResult">
+        <include refid="selectBusiPackageVo"/>
+        <where>
+            <if test="trackingNo != null  and trackingNo != ''"> and p.tracking_no like concat('%', #{trackingNo}, '%')</if>
+            <if test="expressCompany != null  and expressCompany != ''"> and p.express_company = #{expressCompany}</if>
+            <if test="custId != null "> and p.cust_id = #{custId}</if>
+            <if test="status != null  and status != ''"> and p.status = #{status}</if>
+            <if test="boxId != null "> and p.box_id = #{boxId}</if>
+            <if test="boxNo != null  and boxNo != ''"> and b.box_no like concat('%', #{boxNo}, '%')</if>
+            <if test="trackingNoAbroad != null  and trackingNoAbroad != ''"> and b.tracking_no_abroad like concat('%', #{trackingNoAbroad}, '%')</if>
+            <if test="inBy != null  and inBy != ''"> and p.in_by like concat('%', #{inBy}, '%')</if>
+            <if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 --> and p.in_date &gt;= concat(#{params.beginTime}, ' 00:00:00')</if>
+            <if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 --> and p.in_date &lt;= concat(#{params.endTime}, ' 23:59:59')</if>
+        </where>
+        order by p.in_date desc, p.id desc
+    </select>
+
+    <select id="selectBusiPackageById" parameterType="Long" resultMap="BusiPackageResult">
+        <include refid="selectBusiPackageVo"/>
+        where p.id = #{id}
+    </select>
+
+    <select id="selectBusiPackageByIds" resultMap="BusiPackageResult">
+        <include refid="selectBusiPackageVo"/>
+        where p.id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectBusiPackageByTrackingNo" parameterType="String" resultMap="BusiPackageResult">
+        <include refid="selectBusiPackageVo"/>
+        where p.tracking_no = #{trackingNo}
+    </select>
+
+    <select id="selectBusiPackageListByBoxId" parameterType="Long" resultMap="BusiPackageResult">
+        <include refid="selectBusiPackageVo"/>
+        where p.box_id = #{boxId}
+        order by p.id
+    </select>
+
+    <select id="countBusiPackageByBoxId" parameterType="Long" resultType="Integer">
+        select count(0) from busi_package where box_id = #{boxId}
+    </select>
+
+    <select id="selectCustomerOptions" resultType="com.ruoyi.project.system.domain.SysUser">
+        select user_id as userId, user_name as userName, nick_name as nickName, phonenumber as phonenumber
+        from sys_user
+        where del_flag = '0' and status = '0' and user_id != 1
+        order by user_id
+    </select>
+
+    <insert id="insertBusiPackage" parameterType="BusiPackage" useGeneratedKeys="true" keyProperty="id">
+        insert into busi_package (
+            tracking_no, express_company, cust_id, status, photos, box_id,
+            in_date, in_by, out_date, remark,
+            created_date, updated_date, created_by, updated_by, dept_id
+        ) values (
+            #{trackingNo}, #{expressCompany}, #{custId}, #{status}, #{photos}, #{boxId},
+            #{inDate}, #{inBy}, #{outDate}, #{remark},
+            #{createdDate}, #{updatedDate}, #{createdBy}, #{updatedBy}, #{deptId}
+        )
+    </insert>
+
+    <update id="updateBusiPackage" parameterType="BusiPackage">
+        update busi_package
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="expressCompany != null">express_company = #{expressCompany},</if>
+            <if test="custId != null">cust_id = #{custId},</if>
+            <if test="photos != null">photos = #{photos},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updatedDate != null">updated_date = #{updatedDate},</if>
+            <if test="updatedBy != null">updated_by = #{updatedBy},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="updateBoxByIds">
+        update busi_package
+        set box_id = #{boxId}, status = #{status}, out_date = #{outDate}, updated_date = now(), updated_by = #{operName}
+        where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="clearBoxByIds">
+        update busi_package
+        set box_id = null, status = '1', out_date = null, updated_date = now(), updated_by = #{operName}
+        where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="clearBoxByBoxId">
+        update busi_package
+        set box_id = null, status = '1', out_date = null, updated_date = now(), updated_by = #{operName}
+        where box_id = #{boxId}
+    </update>
+
+    <update id="outboundByBoxId">
+        update busi_package
+        set status = '3', out_date = #{outDate}, updated_date = #{outDate}, updated_by = #{operName}
+        where box_id = #{boxId} and status = '2'
+    </update>
+
+    <update id="revertOutboundByBoxId">
+        update busi_package
+        set status = '2', out_date = null, updated_date = now(), updated_by = #{operName}
+        where box_id = #{boxId} and status = '3'
+    </update>
+
+    <delete id="deleteBusiPackageById" parameterType="Long">
+        delete from busi_package where id = #{id}
+    </delete>
+
+    <delete id="deleteBusiPackageByIds" parameterType="String">
+        delete from busi_package where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>
