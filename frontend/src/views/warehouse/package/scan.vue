@@ -11,12 +11,30 @@
           :loading="custLoading"
           placeholder="输入客户名/账号搜索"
           @change="onCustChange"
+          @visible-change="onSelectVisibleChange"
         >
           <el-option v-for="c in customers" :key="c.userId" :label="custLabel(c)" :value="c.userId" />
         </el-select>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="16" :lg="17">
-        <div class="step-label">② 扫描快递单号（光标保持在输入框，扫完自动进入下一条）</div>
+      <el-col :xs="24" :sm="12" :md="5" :lg="5">
+        <div class="step-label">② 选择快递公司（可手动输入；扫过的件都按它记录）</div>
+        <el-select
+          v-model="expressCompany"
+          size="large"
+          filterable
+          allow-create
+          clearable
+          default-first-option
+          style="width: 100%;"
+          placeholder="不选则自动识别"
+          @change="onExpressChange"
+          @visible-change="onSelectVisibleChange"
+        >
+          <el-option v-for="name in expressCompanies" :key="name" :label="name" :value="name" />
+        </el-select>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="11" :lg="12">
+        <div class="step-label">③ 扫描快递单号（光标保持在输入框，扫完自动进入下一条）</div>
         <div class="scan-input-wrap" :class="'flash-' + flash">
           <scanner-input
             ref="scanner"
@@ -32,7 +50,7 @@
       <span>今日已入库 <b>{{ todayCount }}</b> 件</span>
       <el-divider direction="vertical" />
       <span v-if="custId">当前客户今日 <b>{{ custTodayCount }}</b> 件</span>
-      <span class="scan-stats-tip">提示：电脑上建议把输入法切到英文状态；扫码枪扫完会自动回车，不需要手动按。</span>
+      <span class="scan-stats-tip">提示：快递公司自动识别只对带字母前缀的单号（顺丰/京东/圆通/极兔/EMS/邮政）较准，其他建议先在上方选好；电脑上把输入法切到英文状态，扫码枪扫完会自动回车。</span>
     </div>
 
     <!-- 最新扫描的一条：直接拍照 -->
@@ -46,7 +64,23 @@
         </div>
         <div class="current-meta">
           <span>客户：<b>{{ current.custName }}</b>（{{ current.custUserName }}）</span>
-          <span>快递公司：{{ current.expressCompany || '未识别' }}</span>
+          <span class="meta-express">
+            快递公司：
+            <el-select
+              v-model="current.expressCompany"
+              size="mini"
+              filterable
+              allow-create
+              clearable
+              default-first-option
+              placeholder="点此选择或输入"
+              style="width: 150px;"
+              @change="onCardExpressChange"
+              @visible-change="onSelectVisibleChange"
+            >
+              <el-option v-for="name in expressCompanies" :key="name" :label="name" :value="name" />
+            </el-select>
+          </span>
           <span>入库时间：{{ parseTime(current.inDate) }}</span>
           <el-button v-if="wasDuplicate === false && current.status === '1'" size="mini" type="text" icon="el-icon-delete" @click="handleDelete(current)">扫错了，撤销入库</el-button>
         </div>
@@ -66,7 +100,12 @@
     <!-- 今日入库记录 -->
     <el-table v-loading="loading" :data="recent" size="small" class="recent-table">
       <el-table-column label="快递单号" prop="trackingNo" min-width="180" />
-      <el-table-column label="快递公司" prop="expressCompany" width="110" />
+      <el-table-column label="快递公司" prop="expressCompany" width="110">
+        <template slot-scope="scope">
+          <span v-if="scope.row.expressCompany">{{ scope.row.expressCompany }}</span>
+          <el-tag v-else type="info" size="mini">未识别</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="客户" prop="custName" width="140" />
       <el-table-column label="照片" width="170">
         <template slot-scope="scope">
@@ -97,11 +136,13 @@
 </template>
 
 <script>
-import { listPackage, scanPackage, updatePackagePhotos, delPackage, customerOptions } from "@/api/warehouse/package";
+import { listPackage, scanPackage, updatePackage, updatePackagePhotos, delPackage, customerOptions } from "@/api/warehouse/package";
 import ScannerInput from "@/components/ScannerInput";
 import CameraCapture from "@/components/CameraCapture";
+import { DOMESTIC_EXPRESS_COMPANIES } from "@/utils/express";
 
 const CUST_KEY = "sulianda.scan.custId";
+const EXPRESS_KEY = "sulianda.scan.expressCompany";
 
 export default {
   name: "Scan",
@@ -113,6 +154,8 @@ export default {
       custLoading: false,
       customers: [],
       custId: null,
+      expressCompanies: DOMESTIC_EXPRESS_COMPANIES,
+      expressCompany: null,
       flash: "",
       flashTimer: null,
       current: null,
@@ -134,6 +177,10 @@ export default {
     const saved = sessionStorage.getItem(CUST_KEY);
     if (saved) {
       this.custId = Number(saved);
+    }
+    const savedExpress = sessionStorage.getItem(EXPRESS_KEY);
+    if (savedExpress) {
+      this.expressCompany = savedExpress;
     }
     this.getList();
   },
@@ -162,6 +209,36 @@ export default {
         sessionStorage.removeItem(CUST_KEY);
       }
       this.loadStats();
+      this.refocusScanner();
+    },
+    /** 当前快递公司：选一次一直沿用，之后扫的件都按它记录 */
+    onExpressChange(val) {
+      const name = (val || "").trim();
+      this.expressCompany = name || null;
+      if (name) {
+        sessionStorage.setItem(EXPRESS_KEY, name);
+      } else {
+        sessionStorage.removeItem(EXPRESS_KEY);
+      }
+      this.refocusScanner();
+    },
+    /** 卡片上直接改这一件的快递公司 */
+    onCardExpressChange(val) {
+      if (!this.current) {
+        return;
+      }
+      updatePackage({ id: this.current.id, expressCompany: (val || "").trim() }).then(() => {
+        this.syncRow(this.current);
+      });
+      this.refocusScanner();
+    },
+    /** 下拉框收起后把焦点还给扫码框，避免下一枪扫进了下拉框 */
+    onSelectVisibleChange(visible) {
+      if (!visible) {
+        this.refocusScanner();
+      }
+    },
+    refocusScanner() {
       this.$nextTick(() => this.$refs.scanner && this.$refs.scanner.focus());
     },
     todayRange() {
@@ -199,7 +276,7 @@ export default {
         this.$message.warning("请先选择客户");
         return;
       }
-      scanPackage({ trackingNo: code, custId: this.custId }).then(res => {
+      scanPackage({ trackingNo: code, custId: this.custId, expressCompany: this.expressCompany || undefined }).then(res => {
         const result = res.data || {};
         const pkg = result.pkg;
         this.current = pkg;
@@ -396,6 +473,11 @@ export default {
       gap: 14px;
       font-size: 13px;
       color: #606266;
+      .meta-express {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
     }
   }
   .empty-card {

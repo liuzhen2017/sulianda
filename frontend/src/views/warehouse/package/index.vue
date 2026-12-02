@@ -146,8 +146,7 @@
 <script>
 import { listPackage, updatePackage, updatePackagePhotos, packPackages, removeFromBox, delPackage, customerOptions } from "@/api/warehouse/package";
 import CameraCapture from "@/components/CameraCapture";
-
-const EXPRESS_COMPANIES = ["顺丰", "京东", "中通", "圆通", "韵达", "申通", "极兔", "EMS", "邮政", "德邦", "安能", "其他"];
+import { DOMESTIC_EXPRESS_COMPANIES } from "@/utils/express";
 
 export default {
   name: "Package",
@@ -157,7 +156,7 @@ export default {
     return {
       loading: true,
       customers: [],
-      expressCompanies: EXPRESS_COMPANIES,
+      expressCompanies: DOMESTIC_EXPRESS_COMPANIES,
       showSearch: true,
       total: 0,
       packageList: [],
