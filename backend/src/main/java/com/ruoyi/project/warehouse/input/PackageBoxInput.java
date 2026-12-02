@@ -19,6 +19,9 @@ public class PackageBoxInput {
     /** 分类/线路 */
     private String category;
 
+    /** 手工指定的箱号(装箱时可选，为空则自动生成) */
+    private String boxNo;
+
     /** 备注 */
     private String remark;
 }

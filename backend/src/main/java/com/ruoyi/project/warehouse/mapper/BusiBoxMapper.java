@@ -30,10 +30,10 @@ public interface BusiBoxMapper {
     public BusiBox selectBusiBoxByBoxNo(String boxNo);
 
     /**
-     * 查询指定前缀的最大箱号(用于生成流水号)
+     * 查询指定前缀下的最大流水号(用于生成箱号；只统计纯数字后缀)
      *
      * @param prefix 箱号前缀，如 BOX20261201
-     * @return 最大箱号，不存在时返回null
+     * @return 最大流水号数字(如 12)，不存在时返回null
      */
     public String selectMaxBoxNoLike(@Param("prefix") String prefix);
 

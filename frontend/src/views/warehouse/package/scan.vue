@@ -100,10 +100,23 @@
     <!-- 今日入库记录 -->
     <el-table v-loading="loading" :data="recent" size="small" class="recent-table">
       <el-table-column label="快递单号" prop="trackingNo" min-width="180" />
-      <el-table-column label="快递公司" prop="expressCompany" width="110">
+      <!-- 今天入库的件也能直接在这里改快递公司 -->
+      <el-table-column label="快递公司" prop="expressCompany" width="150">
         <template slot-scope="scope">
-          <span v-if="scope.row.expressCompany">{{ scope.row.expressCompany }}</span>
-          <el-tag v-else type="info" size="mini">未识别</el-tag>
+          <el-select
+            v-model="scope.row.expressCompany"
+            size="mini"
+            filterable
+            allow-create
+            clearable
+            default-first-option
+            placeholder="未识别，点此选择"
+            style="width: 100%;"
+            @change="onRowExpressChange(scope.row, $event)"
+            @visible-change="onSelectVisibleChange"
+          >
+            <el-option v-for="name in expressCompanies" :key="name" :label="name" :value="name" />
+          </el-select>
         </template>
       </el-table-column>
       <el-table-column label="客户" prop="custName" width="140" />
@@ -231,6 +244,17 @@ export default {
         this.syncRow(this.current);
       });
       this.refocusScanner();
+    },
+    /** 今日列表里直接改某一件的快递公司 */
+    onRowExpressChange(row, val) {
+      const name = (val || "").trim();
+      row.expressCompany = name;
+      updatePackage({ id: row.id, expressCompany: name }).then(() => {
+        this.$message({ type: "success", message: `已保存：${row.trackingNo} → ${name || "（清空）"}`, duration: 1500 });
+        if (this.current && this.current.id === row.id) {
+          this.current.expressCompany = name;
+        }
+      });
     },
     /** 下拉框收起后把焦点还给扫码框，避免下一枪扫进了下拉框 */
     onSelectVisibleChange(visible) {

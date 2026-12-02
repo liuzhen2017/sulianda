@@ -59,8 +59,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where b.box_no = #{boxNo}
     </select>
 
+    <!-- 指定前缀下的最大流水号(纯数字后缀取 max)，手改过的非数字后缀箱号不参与；不存在时返回 null -->
     <select id="selectMaxBoxNoLike" resultType="String">
-        select max(box_no) from busi_box where box_no like concat(#{prefix}, '%')
+        select max(cast(substring(box_no, char_length(#{prefix}) + 1) as unsigned))
+        from busi_box
+        where box_no like concat(#{prefix}, '%')
+          and substring(box_no, char_length(#{prefix}) + 1) regexp '^[0-9]+$'
     </select>
 
     <insert id="insertBusiBox" parameterType="BusiBox" useGeneratedKeys="true" keyProperty="id">
@@ -76,6 +80,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="updateBusiBox" parameterType="BusiBox">
         update busi_box
         <trim prefix="SET" suffixOverrides=",">
+            <if test="boxNo != null and boxNo != ''">box_no = #{boxNo},</if>
             <if test="category != null">category = #{category},</if>
             <if test="trackingNoAbroad != null">tracking_no_abroad = #{trackingNoAbroad},</if>
             <if test="weight != null">weight = #{weight},</if>

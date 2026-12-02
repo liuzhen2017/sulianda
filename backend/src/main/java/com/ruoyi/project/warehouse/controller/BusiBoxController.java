@@ -51,7 +51,7 @@ public class BusiBoxController extends BaseController {
     }
 
     /**
-     * 修改箱(分类/线路、国外单号、备注)
+     * 修改箱(箱号、分类/线路、国外单号、重量尺寸、备注)
      */
     @PreAuthorize("@ss.hasPermi('warehouse:box:edit')")
     @Log(title = "装箱", businessType = BusinessType.UPDATE)

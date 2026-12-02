@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 装箱对象 busi_box
  * <p>
- * 多个已入库的包裹合并成一箱，箱号自动生成；出库时手动填写国外单号和备注。
+ * 多个已入库的包裹合并成一箱，箱号自动生成(也可手工指定，未出库前可修改)；出库时手动填写国外单号和备注。
  *
  * @author ruoyi
  * @date 2026-12-01
@@ -23,7 +23,7 @@ public class BusiBox extends BaseEntity {
     /** 主键ID */
     private Long id;
 
-    /** 箱号(自动生成 BOX+yyyyMMdd+4位流水) */
+    /** 箱号(自动生成 BOX+yyyyMMdd+4位流水；装箱时可手工指定，未出库前可修改) */
     @Excel(name = "箱号", width = 22)
     private String boxNo;
 

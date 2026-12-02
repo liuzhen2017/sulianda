@@ -28,6 +28,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
+        <el-button type="primary" plain icon="el-icon-printer" size="mini" :disabled="multiple" @click="handlePrintBatch" v-hasPermi="['warehouse:box:query']">批量打印箱唛</el-button>
+      </el-col>
+      <el-col :span="1.5">
         <el-button type="success" plain icon="el-icon-s-promotion" size="mini" :disabled="multiple" @click="handleOutbound" v-hasPermi="['warehouse:box:outbound']">批量出库</el-button>
       </el-col>
       <el-col :span="1.5">
@@ -37,7 +40,8 @@
     </el-row>
 
     <el-table v-loading="loading" :data="boxList" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" width="50" align="center" :selectable="row => row.status === '0'" />
+      <!-- 勾选用于批量出库和批量打印箱唛；已出库的箱也可以勾选(补打箱唛)，批量出库时会自动跳过 -->
+      <el-table-column type="selection" width="50" align="center" />
       <el-table-column label="箱号" prop="boxNo" min-width="170">
         <template slot-scope="scope"><span class="box-no">{{ scope.row.boxNo }}</span></template>
       </el-table-column>
@@ -72,11 +76,12 @@
       <el-table-column label="出库时间" prop="outDate" width="160">
         <template slot-scope="scope"><span>{{ parseTime(scope.row.outDate) }}</span></template>
       </el-table-column>
-      <el-table-column label="操作" width="300" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="370" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button size="mini" type="text" icon="el-icon-view" @click="handleDetail(scope.row)" v-hasPermi="['warehouse:box:query']">详情</el-button>
           <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['warehouse:box:edit']">编辑</el-button>
           <el-button size="mini" type="text" icon="el-icon-box" @click="handleSize(scope.row)" v-hasPermi="['warehouse:box:edit']">尺寸重量</el-button>
+          <el-button size="mini" type="text" icon="el-icon-printer" @click="handlePrint(scope.row)" v-hasPermi="['warehouse:box:query']">打印箱唛</el-button>
           <el-button v-if="scope.row.status === '0'" size="mini" type="text" icon="el-icon-s-promotion" @click="handleOutbound(scope.row)" v-hasPermi="['warehouse:box:outbound']">出库</el-button>
           <el-button v-if="scope.row.status === '1'" size="mini" type="text" icon="el-icon-refresh-left" @click="handleRevert(scope.row)" v-hasPermi="['warehouse:box:revert']">撤销出库</el-button>
           <el-button v-if="scope.row.status === '0'" size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['warehouse:box:remove']">删除</el-button>
@@ -85,10 +90,14 @@
     </el-table>
     <pagination v-show="total > 0" :total="total" :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" @pagination="getList" />
 
-    <!-- 编辑：国外单号 / 备注 / 分类 -->
+    <!-- 编辑：箱号 / 国外单号 / 重量尺寸 / 备注 / 分类 -->
     <el-dialog :title="title" :visible.sync="open" width="560px" append-to-body>
-      <el-form ref="form" :model="form" label-width="100px">
-        <el-form-item label="箱号"><span class="box-no">{{ form.boxNo }}</span><span class="sub">　{{ form.packageCount }} 个包裹</span></el-form-item>
+      <el-form ref="form" :model="form" :rules="rules" label-width="100px">
+        <el-form-item label="箱号" prop="boxNo">
+          <el-input v-model="form.boxNo" maxlength="32" :disabled="form.status === '1'" placeholder="自动生成，可修改" @input="val => (form.boxNo = val.replace(/\s+/g, ''))" />
+          <div class="form-tip">{{ form.status === '1' ? '已出库的箱不能修改箱号' : '仅限字母、数字和 - _ .，长度 2~32；箱唛条码按箱号生成' }}</div>
+        </el-form-item>
+        <el-form-item label="包裹数"><span>{{ form.packageCount }} 个包裹</span></el-form-item>
         <el-form-item label="路由/线路">
           <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="选择或输入路由（客户可见）" style="width: 100%;">
             <el-option v-for="dict in dict.type.busi_box_category" :key="dict.value" :label="dict.label" :value="dict.value" />
@@ -190,10 +199,13 @@
 
       <div slot="footer" class="dialog-footer">
         <el-button v-if="detail.status === '0'" type="primary" @click="handleOutbound(detail)" v-hasPermi="['warehouse:box:outbound']">出库</el-button>
-        <el-button v-if="detail.status === '0'" @click="openEditFromDetail" v-hasPermi="['warehouse:box:edit']">编辑单号/备注/重量尺寸</el-button>
+        <el-button @click="handlePrint(detail)" v-hasPermi="['warehouse:box:query']">打印箱唛</el-button>
+        <el-button v-if="detail.status === '0'" @click="openEditFromDetail" v-hasPermi="['warehouse:box:edit']">编辑箱号/备注/重量尺寸</el-button>
         <el-button @click="detailOpen = false">关 闭</el-button>
       </div>
     </el-dialog>
+
+    <box-label-print :visible.sync="printOpen" :boxes="printBoxes" />
   </div>
 </template>
 
@@ -201,9 +213,11 @@
 import { listBox, getBox, updateBox, outboundBox, revertBox, delBox } from "@/api/warehouse/box";
 import { listPackage, addToBox, removeFromBox } from "@/api/warehouse/package";
 import { checkPermi } from "@/utils/permission";
+import BoxLabelPrint from "@/components/BoxLabelPrint";
 
 export default {
   name: "Box",
+  components: { BoxLabelPrint },
   dicts: ["busi_box_status", "busi_box_category", "busi_package_status"],
   data() {
     return {
@@ -226,6 +240,12 @@ export default {
       saving: false,
       title: "",
       form: {},
+      rules: {
+        boxNo: [
+          { required: true, message: "箱号不能为空", trigger: "blur" },
+          { pattern: /^[A-Za-z0-9._-]{2,32}$/, message: "箱号仅限字母、数字和 - _ .，长度 2~32，不能包含空格或中文", trigger: "blur" }
+        ]
+      },
       detailOpen: false,
       detail: {},
       unboxedLoading: false,
@@ -234,7 +254,9 @@ export default {
       reopenDetailAfterSave: false,
       sizeOpen: false,
       sizeSaving: false,
-      sizeForm: {}
+      sizeForm: {},
+      printOpen: false,
+      printBoxes: []
     };
   },
   created() {
@@ -261,8 +283,11 @@ export default {
     },
     submitSize() {
       this.sizeSaving = true;
-      const { id, weight, length, width, height } = this.sizeForm;
-      updateBox({ id, weight, length, width, height }).then(() => {
+      // el-input-number 把空值当成 0，没填的要存 null，列表和箱唛上才显示“未填/空白”
+      const { id } = this.sizeForm;
+      const data = { id };
+      ["weight", "length", "width", "height"].forEach(k => (data[k] = this.sizeForm[k] || null));
+      updateBox(data).then(() => {
         this.sizeSaving = false;
         this.$modal.msgSuccess("保存成功");
         this.sizeOpen = false;
@@ -300,31 +325,64 @@ export default {
     handleUpdate(row) {
       this.reopenDetailAfterSave = false;
       this.form = {
-        id: row.id, boxNo: row.boxNo, packageCount: row.packageCount, category: row.category, trackingNoAbroad: row.trackingNoAbroad, remark: row.remark,
+        id: row.id, boxNo: row.boxNo, packageCount: row.packageCount, status: row.status, category: row.category, trackingNoAbroad: row.trackingNoAbroad, remark: row.remark,
         weight: row.weight, length: row.length, width: row.width, height: row.height
       };
-      this.title = "编辑箱（国外单号 / 备注）";
+      this.title = "编辑箱";
       this.open = true;
+      this.$nextTick(() => this.$refs.form && this.$refs.form.clearValidate());
     },
     submitForm() {
-      this.saving = true;
-      updateBox(this.form).then(() => {
-        this.saving = false;
-        this.$modal.msgSuccess("保存成功");
-        this.open = false;
-        if (this.detailOpen && this.detail.id === this.form.id) {
-          this.refreshDetail(this.form.id);
-        } else if (this.reopenDetailAfterSave) {
-          // 从详情点“填写国外单号/备注”进来的，保存后回到详情，方便接着出库
-          this.reopenDetailAfterSave = false;
-          getBox(this.form.id).then(res => {
-            this.detail = res.data || {};
-            this.detailOpen = true;
-          });
+      this.$refs.form.validate(valid => {
+        if (!valid) {
+          return;
         }
-        this.getList();
-      }).catch(() => {
-        this.saving = false;
+        this.saving = true;
+        // el-input-number 把空值当成 0，没填的重量尺寸存 null
+        const data = { ...this.form };
+        ["weight", "length", "width", "height"].forEach(k => (data[k] = this.form[k] || null));
+        updateBox(data).then(() => {
+          this.saving = false;
+          this.$modal.msgSuccess("保存成功");
+          this.open = false;
+          if (this.detailOpen && this.detail.id === this.form.id) {
+            this.refreshDetail(this.form.id);
+          } else if (this.reopenDetailAfterSave) {
+            // 从详情点“填写国外单号/备注”进来的，保存后回到详情，方便接着出库
+            this.reopenDetailAfterSave = false;
+            getBox(this.form.id).then(res => {
+              this.detail = res.data || {};
+              this.detailOpen = true;
+            });
+          }
+          this.getList();
+        }).catch(() => {
+          this.saving = false;
+        });
+      });
+    },
+    /** 打印箱唛：单箱(列表操作/详情弹窗) */
+    handlePrint(row) {
+      if (row.packages) {
+        // 详情弹窗里传进来的已含箱内包裹
+        this.printBoxes = [row];
+        this.printOpen = true;
+        return;
+      }
+      getBox(row.id).then(res => {
+        this.printBoxes = [res.data];
+        this.printOpen = true;
+      });
+    },
+    /** 打印箱唛：勾选的多箱，每箱一张 */
+    handlePrintBatch() {
+      const rows = this.boxList.filter(b => this.ids.includes(b.id));
+      if (!rows.length) {
+        return;
+      }
+      Promise.all(rows.map(r => getBox(r.id))).then(list => {
+        this.printBoxes = list.map(r => r.data).filter(Boolean);
+        this.printOpen = true;
       });
     },
     handleDetail(row) {
@@ -389,7 +447,17 @@ export default {
       }).catch(() => {});
     },
     handleOutbound(row) {
-      const boxes = row && row.id ? [row] : this.boxList.filter(b => this.ids.includes(b.id));
+      let boxes;
+      if (row && row.id) {
+        boxes = [row];
+      } else {
+        const selected = this.boxList.filter(b => this.ids.includes(b.id));
+        const shipped = selected.length - selected.filter(b => b.status === "0").length;
+        if (shipped > 0) {
+          this.$message.warning(`已忽略 ${shipped} 个已出库的箱`);
+        }
+        boxes = selected.filter(b => b.status === "0");
+      }
       if (!boxes.length) {
         return;
       }
@@ -426,6 +494,12 @@ export default {
 .sub {
   color: #909399;
   font-size: 12px;
+}
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.5;
+  margin-top: 4px;
 }
 .detail-desc {
   margin-bottom: 12px;

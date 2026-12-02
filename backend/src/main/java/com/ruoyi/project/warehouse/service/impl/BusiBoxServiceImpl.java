@@ -34,6 +34,9 @@ public class BusiBoxServiceImpl implements IBusiBoxService {
 
     private static final String BOX_NO_PREFIX = "BOX";
     private static final int MAX_BOX_NO_RETRY = 10;
+    /** 手工箱号：字母、数字和 - _ .，2~32 位（busi_box.box_no varchar(32)，箱唛条码只能编 ASCII） */
+    private static final java.util.regex.Pattern BOX_NO_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9._-]{2,32}$");
 
     @Autowired
     private BusiBoxMapper busiBoxMapper;
@@ -62,8 +65,10 @@ public class BusiBoxServiceImpl implements IBusiBoxService {
         Date now = new Date();
         if (StringUtils.isEmpty(busiBox.getBoxNo())) {
             // 并发下流水号可能撞号，利用唯一索引重试
+            String prefix = BOX_NO_PREFIX + DateUtils.dateTimeNow("yyyyMMdd");
+            int seq = nextSeq(prefix);
             for (int i = 0; i < MAX_BOX_NO_RETRY; i++) {
-                String boxNo = generateBoxNo();
+                String boxNo = prefix + String.format("%04d", seq + i);
                 if (busiBoxMapper.selectBusiBoxByBoxNo(boxNo) == null) {
                     busiBox.setBoxNo(boxNo);
                     break;
@@ -72,8 +77,12 @@ public class BusiBoxServiceImpl implements IBusiBoxService {
             if (StringUtils.isEmpty(busiBox.getBoxNo())) {
                 throw new ServiceException("箱号生成失败，请重试");
             }
-        } else if (busiBoxMapper.selectBusiBoxByBoxNo(busiBox.getBoxNo()) != null) {
-            throw new ServiceException("箱号 " + busiBox.getBoxNo() + " 已存在");
+        } else {
+            // 装箱时手工指定箱号
+            busiBox.setBoxNo(normalizeBoxNo(busiBox.getBoxNo()));
+            if (busiBoxMapper.selectBusiBoxByBoxNo(busiBox.getBoxNo()) != null) {
+                throw new ServiceException("箱号 " + busiBox.getBoxNo() + " 已存在");
+            }
         }
         if (StringUtils.isEmpty(busiBox.getStatus())) {
             busiBox.setStatus(STATUS_PACKED);
@@ -95,6 +104,23 @@ public class BusiBoxServiceImpl implements IBusiBoxService {
         BusiBox current = busiBoxMapper.selectBusiBoxById(busiBox.getId());
         if (current == null) {
             throw new ServiceException("箱不存在");
+        }
+        // 修改箱号：已出库的箱不允许改；新箱号不能和别的箱重复
+        if (StringUtils.isNotEmpty(busiBox.getBoxNo())) {
+            String boxNo = normalizeBoxNo(busiBox.getBoxNo());
+            if (!boxNo.equals(current.getBoxNo())) {
+                if (STATUS_OUT.equals(current.getStatus())) {
+                    throw new ServiceException("箱 " + current.getBoxNo() + " 已出库，不能修改箱号");
+                }
+                BusiBox same = busiBoxMapper.selectBusiBoxByBoxNo(boxNo);
+                if (same != null && !same.getId().equals(current.getId())) {
+                    throw new ServiceException("箱号 " + boxNo + " 已存在");
+                }
+            }
+            busiBox.setBoxNo(boxNo);
+        } else {
+            // 前端传空串表示不改箱号
+            busiBox.setBoxNo(null);
         }
         busiBox.setUpdatedBy(SecurityUtils.getUsername());
         busiBox.setUpdatedDate(new Date());
@@ -173,15 +199,34 @@ public class BusiBoxServiceImpl implements IBusiBoxService {
     @Override
     public String generateBoxNo() {
         String prefix = BOX_NO_PREFIX + DateUtils.dateTimeNow("yyyyMMdd");
-        String maxBoxNo = busiBoxMapper.selectMaxBoxNoLike(prefix);
+        return prefix + String.format("%04d", nextSeq(prefix));
+    }
+
+    /**
+     * 当天前缀下的下一个流水号。只统计“前缀+纯数字”的箱号，
+     * 用户手改过的箱号（如 BOX20261202-A）不会被当成流水，也就不会打断自动编号。
+     */
+    private int nextSeq(String prefix) {
+        String maxSuffix = busiBoxMapper.selectMaxBoxNoLike(prefix);
         int seq = 1;
-        if (StringUtils.isNotEmpty(maxBoxNo)) {
+        if (StringUtils.isNotEmpty(maxSuffix)) {
             try {
-                seq = Integer.parseInt(maxBoxNo.substring(prefix.length())) + 1;
+                seq = Integer.parseInt(maxSuffix.trim()) + 1;
             } catch (NumberFormatException e) {
-                log.warn("箱号流水解析失败: {}", maxBoxNo);
+                log.warn("箱号流水解析失败: {}", maxSuffix);
             }
         }
-        return prefix + String.format("%04d", seq);
+        return seq;
+    }
+
+    /**
+     * 校验并规范化手工填写的箱号：去掉空格，只允许字母、数字和 - _ .
+     */
+    private String normalizeBoxNo(String boxNo) {
+        String normalized = StringUtils.trim(boxNo).replaceAll("\\s+", "");
+        if (StringUtils.isEmpty(normalized) || !BOX_NO_PATTERN.matcher(normalized).matches()) {
+            throw new ServiceException("箱号格式不正确：仅限字母、数字和 - _ .，长度 2~32，不能包含空格或中文");
+        }
+        return normalized;
     }
 }

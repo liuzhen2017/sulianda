@@ -50,7 +50,26 @@
       <el-table-column label="快递单号" prop="trackingNo" min-width="190" show-overflow-tooltip>
         <template slot-scope="scope"><span class="tracking">{{ scope.row.trackingNo }}</span></template>
       </el-table-column>
-      <el-table-column label="快递公司" prop="expressCompany" width="100" />
+      <!-- 入库后可直接在列表里改快递公司（扫描枪自动识别不准时用），需要 warehouse:package:edit -->
+      <el-table-column label="快递公司" prop="expressCompany" width="150">
+        <template slot-scope="scope">
+          <el-select
+            v-if="canEditExpress"
+            v-model="scope.row.expressCompany"
+            size="mini"
+            filterable
+            allow-create
+            clearable
+            default-first-option
+            placeholder="未识别，点此选择"
+            style="width: 100%;"
+            @change="onExpressChange(scope.row, $event)"
+          >
+            <el-option v-for="name in expressCompanies" :key="name" :label="name" :value="name" />
+          </el-select>
+          <span v-else>{{ scope.row.expressCompany || '-' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="客户" prop="custName" width="130" show-overflow-tooltip>
         <template slot-scope="scope">{{ scope.row.custName }}<span v-if="scope.row.custUserName" class="sub">（{{ scope.row.custUserName }}）</span></template>
       </el-table-column>
@@ -120,9 +139,13 @@
     </el-dialog>
 
     <!-- 合并装箱 -->
-    <el-dialog title="合并装箱" :visible.sync="packOpen" width="560px" append-to-body>
-      <el-alert :title="`已勾选 ${ids.length} 个包裹，将合并成一个箱，箱号由系统自动生成`" type="info" :closable="false" show-icon class="pack-alert" />
+    <el-dialog :title="`合并装箱（已勾选 ${ids.length} 个包裹）`" :visible.sync="packOpen" width="560px" append-to-body>
+      <el-alert title="已勾选的包裹将合并成一个箱，箱号由系统自动生成（也可在下方手工填写）" type="info" :closable="false" show-icon class="pack-alert" />
       <el-form label-width="100px">
+        <el-form-item label="箱号">
+          <el-input v-model="packForm.boxNo" maxlength="32" placeholder="留空则自动生成（BOX+日期+流水），也可手工填写" @input="val => (packForm.boxNo = val.replace(/\s+/g, ''))" />
+          <div class="form-tip">仅限字母、数字和 - _ .，长度 2~32；生成后仍可在装箱管理里修改</div>
+        </el-form-item>
         <el-form-item label="客户">
           <span>{{ packCustNames }}</span>
         </el-form-item>
@@ -147,6 +170,7 @@
 import { listPackage, updatePackage, updatePackagePhotos, packPackages, removeFromBox, delPackage, customerOptions } from "@/api/warehouse/package";
 import CameraCapture from "@/components/CameraCapture";
 import { DOMESTIC_EXPRESS_COMPANIES } from "@/utils/express";
+import { checkPermi } from "@/utils/permission";
 
 export default {
   name: "Package",
@@ -157,6 +181,7 @@ export default {
       loading: true,
       customers: [],
       expressCompanies: DOMESTIC_EXPRESS_COMPANIES,
+      canEditExpress: checkPermi(["warehouse:package:edit"]),
       showSearch: true,
       total: 0,
       packageList: [],
@@ -179,7 +204,7 @@ export default {
       photoForm: {},
       packOpen: false,
       packLoading: false,
-      packForm: { category: null, remark: null }
+      packForm: { boxNo: null, category: null, remark: null }
     };
   },
   computed: {
@@ -253,6 +278,16 @@ export default {
         this.getList();
       });
     },
+    /** 列表里直接改快递公司 */
+    onExpressChange(row, val) {
+      const name = (val || "").trim();
+      row.expressCompany = name;
+      updatePackage({ id: row.id, expressCompany: name }).then(() => {
+        this.$message({ type: "success", message: `已保存：${row.trackingNo} → ${name || "（清空）"}`, duration: 1500 });
+      }).catch(() => {
+        this.getList();
+      });
+    },
     handleUnbox(row) {
       this.$modal.confirm(`确认把「${row.trackingNo}」移出箱 ${row.boxNo}？移出后回到已入库状态。`).then(() => {
         return removeFromBox([row.id]);
@@ -268,7 +303,7 @@ export default {
       const selected = this.packageList.filter(p => this.ids.includes(p.id));
       const noPhoto = selected.filter(p => (p.photos || "").split(",").filter(s => s).length < 2).length;
       const doOpen = () => {
-        this.packForm = { category: null, remark: null };
+        this.packForm = { boxNo: null, category: null, remark: null };
         this.packOpen = true;
       };
       if (noPhoto > 0) {
@@ -279,7 +314,7 @@ export default {
     },
     submitPack() {
       this.packLoading = true;
-      packPackages({ ids: this.ids, category: this.packForm.category, remark: this.packForm.remark }).then(res => {
+      packPackages({ ids: this.ids, boxNo: (this.packForm.boxNo || "").trim() || undefined, category: this.packForm.category, remark: this.packForm.remark }).then(res => {
         this.packLoading = false;
         this.packOpen = false;
         const box = res.data || {};
@@ -332,5 +367,11 @@ export default {
 }
 .pack-alert {
   margin-bottom: 14px;
+}
+.form-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.5;
+  margin-top: 4px;
 }
 </style>

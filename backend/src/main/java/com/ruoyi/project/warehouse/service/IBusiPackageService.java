@@ -64,14 +64,15 @@ public interface IBusiPackageService {
     public int deleteBusiPackageByIds(Long[] ids);
 
     /**
-     * 把多个已入库的包裹合并成一箱(箱号自动生成)
+     * 把多个已入库的包裹合并成一箱
      *
      * @param ids     包裹ID集合
      * @param category 分类/线路(可空)
      * @param remark  备注(可空)
+     * @param boxNo   手工指定的箱号(可空，为空则自动生成)
      * @return 新建的箱
      */
-    public BusiBox pack(Long[] ids, String category, String remark);
+    public BusiBox pack(Long[] ids, String category, String remark, String boxNo);
 
     /**
      * 把包裹加入已有且未出库的箱

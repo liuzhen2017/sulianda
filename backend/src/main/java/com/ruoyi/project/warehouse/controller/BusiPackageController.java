@@ -115,13 +115,13 @@ public class BusiPackageController extends BaseController {
     }
 
     /**
-     * 勾选多个包裹合并成一箱(箱号自动生成)
+     * 勾选多个包裹合并成一箱(箱号自动生成，也可手工指定)
      */
     @PreAuthorize("@ss.hasPermi('warehouse:package:pack')")
     @Log(title = "合并装箱", businessType = BusinessType.INSERT)
     @PostMapping("/pack")
     public AjaxResult pack(@RequestBody PackageBoxInput input) {
-        BusiBox box = busiPackageService.pack(input.getIds(), input.getCategory(), input.getRemark());
+        BusiBox box = busiPackageService.pack(input.getIds(), input.getCategory(), input.getRemark(), input.getBoxNo());
         return success(box);
     }
 

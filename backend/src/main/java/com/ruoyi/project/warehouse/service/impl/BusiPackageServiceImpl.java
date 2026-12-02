@@ -172,7 +172,7 @@ public class BusiPackageServiceImpl implements IBusiPackageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public BusiBox pack(Long[] ids, String category, String remark) {
+    public BusiBox pack(Long[] ids, String category, String remark, String boxNo) {
         Long[] packageIds = distinct(ids);
         if (packageIds.length == 0) {
             throw new ServiceException("请选择要装箱的包裹");
@@ -188,6 +188,7 @@ public class BusiPackageServiceImpl implements IBusiPackageService {
         }
 
         BusiBox box = new BusiBox();
+        box.setBoxNo(StringUtils.trim(boxNo));
         box.setCategory(StringUtils.trim(category));
         box.setRemark(remark);
         busiBoxService.insertBusiBox(box);
