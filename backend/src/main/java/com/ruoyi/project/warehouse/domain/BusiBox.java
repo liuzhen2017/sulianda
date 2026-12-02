@@ -35,6 +35,22 @@ public class BusiBox extends BaseEntity {
     @Excel(name = "国外单号", width = 28)
     private String trackingNoAbroad;
 
+    /** 重量(kg) */
+    @Excel(name = "重量(kg)")
+    private java.math.BigDecimal weight;
+
+    /** 长(cm) */
+    @Excel(name = "长(cm)")
+    private java.math.BigDecimal length;
+
+    /** 宽(cm) */
+    @Excel(name = "宽(cm)")
+    private java.math.BigDecimal width;
+
+    /** 高(cm) */
+    @Excel(name = "高(cm)")
+    private java.math.BigDecimal height;
+
     /** 状态(0-已装箱 1-已出库) */
     @Excel(name = "状态", dictType = "busi_box_status")
     private String status;

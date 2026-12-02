@@ -9,6 +9,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="boxNo"    column="box_no"    />
         <result property="category"    column="category"    />
         <result property="trackingNoAbroad"    column="tracking_no_abroad"    />
+        <result property="weight"    column="weight"    />
+        <result property="length"    column="length"    />
+        <result property="width"    column="width"    />
+        <result property="height"    column="height"    />
         <result property="status"    column="status"    />
         <result property="packageCount"    column="package_count"    />
         <result property="custNames"    column="cust_names"    />
@@ -23,7 +27,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectBusiBoxVo">
-        select b.id, b.box_no, b.category, b.tracking_no_abroad, b.status, b.pack_date, b.out_date, b.remark,
+        select b.id, b.box_no, b.category, b.tracking_no_abroad, b.weight, b.length, b.width, b.height, b.status, b.pack_date, b.out_date, b.remark,
                b.created_date, b.updated_date, b.created_by, b.updated_by, b.dept_id,
                (select count(0) from busi_package p where p.box_id = b.id) as package_count,
                (select group_concat(distinct u.nick_name separator '、') from busi_package p
@@ -61,10 +65,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="insertBusiBox" parameterType="BusiBox" useGeneratedKeys="true" keyProperty="id">
         insert into busi_box (
-            box_no, category, tracking_no_abroad, status, pack_date, out_date, remark,
+            box_no, category, tracking_no_abroad, weight, length, width, height, status, pack_date, out_date, remark,
             created_date, updated_date, created_by, updated_by, dept_id
         ) values (
-            #{boxNo}, #{category}, #{trackingNoAbroad}, #{status}, #{packDate}, #{outDate}, #{remark},
+            #{boxNo}, #{category}, #{trackingNoAbroad}, #{weight}, #{length}, #{width}, #{height}, #{status}, #{packDate}, #{outDate}, #{remark},
             #{createdDate}, #{updatedDate}, #{createdBy}, #{updatedBy}, #{deptId}
         )
     </insert>
@@ -74,6 +78,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <trim prefix="SET" suffixOverrides=",">
             <if test="category != null">category = #{category},</if>
             <if test="trackingNoAbroad != null">tracking_no_abroad = #{trackingNoAbroad},</if>
+            <if test="weight != null">weight = #{weight},</if>
+            <if test="length != null">length = #{length},</if>
+            <if test="width != null">width = #{width},</if>
+            <if test="height != null">height = #{height},</if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="updatedDate != null">updated_date = #{updatedDate},</if>
             <if test="updatedBy != null">updated_by = #{updatedBy},</if>

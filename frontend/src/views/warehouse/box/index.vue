@@ -41,12 +41,24 @@
       <el-table-column label="箱号" prop="boxNo" min-width="170">
         <template slot-scope="scope"><span class="box-no">{{ scope.row.boxNo }}</span></template>
       </el-table-column>
-      <el-table-column label="分类/线路" prop="category" width="110" />
+      <el-table-column label="路由/线路" prop="category" width="110" show-overflow-tooltip />
       <el-table-column label="包裹数" prop="packageCount" width="70" align="center" />
       <el-table-column label="客户" prop="custNames" min-width="140" show-overflow-tooltip />
       <el-table-column label="国外单号" prop="trackingNoAbroad" min-width="170" show-overflow-tooltip>
         <template slot-scope="scope">
           <span v-if="scope.row.trackingNoAbroad">{{ scope.row.trackingNoAbroad }}</span>
+          <el-tag v-else type="info" size="mini">未填</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="重量(kg)" prop="weight" width="90" align="center">
+        <template slot-scope="scope">
+          <span v-if="scope.row.weight != null">{{ scope.row.weight }}</span>
+          <el-tag v-else type="info" size="mini">未填</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="尺寸(cm) 长×宽×高" width="160" align="center">
+        <template slot-scope="scope">
+          <span v-if="sizeText(scope.row)">{{ sizeText(scope.row) }}</span>
           <el-tag v-else type="info" size="mini">未填</el-tag>
         </template>
       </el-table-column>
@@ -60,10 +72,11 @@
       <el-table-column label="出库时间" prop="outDate" width="160">
         <template slot-scope="scope"><span>{{ parseTime(scope.row.outDate) }}</span></template>
       </el-table-column>
-      <el-table-column label="操作" width="230" class-name="small-padding fixed-width">
+      <el-table-column label="操作" width="300" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button size="mini" type="text" icon="el-icon-view" @click="handleDetail(scope.row)" v-hasPermi="['warehouse:box:query']">详情</el-button>
           <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['warehouse:box:edit']">编辑</el-button>
+          <el-button size="mini" type="text" icon="el-icon-box" @click="handleSize(scope.row)" v-hasPermi="['warehouse:box:edit']">尺寸重量</el-button>
           <el-button v-if="scope.row.status === '0'" size="mini" type="text" icon="el-icon-s-promotion" @click="handleOutbound(scope.row)" v-hasPermi="['warehouse:box:outbound']">出库</el-button>
           <el-button v-if="scope.row.status === '1'" size="mini" type="text" icon="el-icon-refresh-left" @click="handleRevert(scope.row)" v-hasPermi="['warehouse:box:revert']">撤销出库</el-button>
           <el-button v-if="scope.row.status === '0'" size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['warehouse:box:remove']">删除</el-button>
@@ -76,13 +89,25 @@
     <el-dialog :title="title" :visible.sync="open" width="560px" append-to-body>
       <el-form ref="form" :model="form" label-width="100px">
         <el-form-item label="箱号"><span class="box-no">{{ form.boxNo }}</span><span class="sub">　{{ form.packageCount }} 个包裹</span></el-form-item>
-        <el-form-item label="分类/线路">
-          <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="选择或输入线路" style="width: 100%;">
+        <el-form-item label="路由/线路">
+          <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="选择或输入路由（客户可见）" style="width: 100%;">
             <el-option v-for="dict in dict.type.busi_box_category" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="国外单号">
-          <el-input v-model="form.trackingNoAbroad" maxlength="64" placeholder="出库时手动填写最终的国外快递单号" clearable />
+          <el-input v-model="form.trackingNoAbroad" maxlength="64" placeholder="出库时手动填写最终的国外快递单号（客户可见）" clearable />
+        </el-form-item>
+        <el-form-item label="重量(kg)">
+          <el-input-number v-model="form.weight" :min="0" :max="99999" :precision="3" :step="0.1" controls-position="right" style="width: 180px;" />
+        </el-form-item>
+        <el-form-item label="尺寸(cm)">
+          <el-row :gutter="8" style="width: 100%;">
+            <el-col :span="6"><el-input-number v-model="form.length" :min="0" :max="999" :precision="1" controls-position="right" placeholder="长" style="width: 100%;" /></el-col>
+            <el-col :span="1" class="size-x">×</el-col>
+            <el-col :span="6"><el-input-number v-model="form.width" :min="0" :max="999" :precision="1" controls-position="right" placeholder="宽" style="width: 100%;" /></el-col>
+            <el-col :span="1" class="size-x">×</el-col>
+            <el-col :span="6"><el-input-number v-model="form.height" :min="0" :max="999" :precision="1" controls-position="right" placeholder="高" style="width: 100%;" /></el-col>
+          </el-row>
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="form.remark" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="客户可以看到这段备注，如：地址改到 xxx" />
@@ -94,12 +119,36 @@
       </div>
     </el-dialog>
 
+    <!-- 尺寸重量：快捷填写 -->
+    <el-dialog :title="'尺寸重量 - 箱 ' + (sizeForm.boxNo || '')" :visible.sync="sizeOpen" width="480px" append-to-body>
+      <el-form label-width="90px">
+        <el-form-item label="重量(kg)">
+          <el-input-number v-model="sizeForm.weight" :min="0" :max="99999" :precision="3" :step="0.1" controls-position="right" style="width: 200px;" />
+        </el-form-item>
+        <el-form-item label="长(cm)">
+          <el-input-number v-model="sizeForm.length" :min="0" :max="999" :precision="1" controls-position="right" style="width: 200px;" />
+        </el-form-item>
+        <el-form-item label="宽(cm)">
+          <el-input-number v-model="sizeForm.width" :min="0" :max="999" :precision="1" controls-position="right" style="width: 200px;" />
+        </el-form-item>
+        <el-form-item label="高(cm)">
+          <el-input-number v-model="sizeForm.height" :min="0" :max="999" :precision="1" controls-position="right" style="width: 200px;" />
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" :loading="sizeSaving" @click="submitSize">保 存</el-button>
+        <el-button @click="sizeOpen = false">取 消</el-button>
+      </div>
+    </el-dialog>
+
     <!-- 详情：箱内包裹 -->
     <el-dialog :title="'箱 ' + (detail.boxNo || '')" :visible.sync="detailOpen" width="900px" append-to-body top="5vh">
       <el-descriptions :column="3" size="small" border class="detail-desc">
-        <el-descriptions-item label="分类/线路">{{ detail.category || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="路由/线路">{{ detail.category || '-' }}</el-descriptions-item>
         <el-descriptions-item label="状态"><dict-tag :options="dict.type.busi_box_status" :value="detail.status" /></el-descriptions-item>
         <el-descriptions-item label="包裹数">{{ (detail.packages || []).length }}</el-descriptions-item>
+        <el-descriptions-item label="重量">{{ detail.weight != null ? detail.weight + ' kg' : '未填' }}</el-descriptions-item>
+        <el-descriptions-item label="尺寸(长×宽×高)" :span="2">{{ sizeText(detail) ? sizeText(detail) + ' cm' : '未填' }}</el-descriptions-item>
         <el-descriptions-item label="国外单号" :span="3">{{ detail.trackingNoAbroad || '未填' }}</el-descriptions-item>
         <el-descriptions-item label="备注" :span="3">{{ detail.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
@@ -141,7 +190,7 @@
 
       <div slot="footer" class="dialog-footer">
         <el-button v-if="detail.status === '0'" type="primary" @click="handleOutbound(detail)" v-hasPermi="['warehouse:box:outbound']">出库</el-button>
-        <el-button v-if="detail.status === '0'" @click="openEditFromDetail" v-hasPermi="['warehouse:box:edit']">填写国外单号/备注</el-button>
+        <el-button v-if="detail.status === '0'" @click="openEditFromDetail" v-hasPermi="['warehouse:box:edit']">编辑单号/备注/重量尺寸</el-button>
         <el-button @click="detailOpen = false">关 闭</el-button>
       </div>
     </el-dialog>
@@ -182,7 +231,10 @@ export default {
       unboxedLoading: false,
       unboxedOptions: [],
       addIds: [],
-      reopenDetailAfterSave: false
+      reopenDetailAfterSave: false,
+      sizeOpen: false,
+      sizeSaving: false,
+      sizeForm: {}
     };
   },
   created() {
@@ -196,6 +248,32 @@ export default {
   },
   methods: {
     checkPermi,
+    /** 尺寸文本：长×宽×高，没填返回空串 */
+    sizeText(row) {
+      if (!row || row.length == null || row.width == null || row.height == null) {
+        return "";
+      }
+      return `${row.length}×${row.width}×${row.height}`;
+    },
+    handleSize(row) {
+      this.sizeForm = { id: row.id, boxNo: row.boxNo, weight: row.weight, length: row.length, width: row.width, height: row.height };
+      this.sizeOpen = true;
+    },
+    submitSize() {
+      this.sizeSaving = true;
+      const { id, weight, length, width, height } = this.sizeForm;
+      updateBox({ id, weight, length, width, height }).then(() => {
+        this.sizeSaving = false;
+        this.$modal.msgSuccess("保存成功");
+        this.sizeOpen = false;
+        if (this.detailOpen && this.detail.id === id) {
+          this.refreshDetail(id);
+        }
+        this.getList();
+      }).catch(() => {
+        this.sizeSaving = false;
+      });
+    },
     getList() {
       this.loading = true;
       listBox(this.addDateRange(this.queryParams, this.dateRange)).then(res => {
@@ -221,7 +299,10 @@ export default {
     },
     handleUpdate(row) {
       this.reopenDetailAfterSave = false;
-      this.form = { id: row.id, boxNo: row.boxNo, packageCount: row.packageCount, category: row.category, trackingNoAbroad: row.trackingNoAbroad, remark: row.remark };
+      this.form = {
+        id: row.id, boxNo: row.boxNo, packageCount: row.packageCount, category: row.category, trackingNoAbroad: row.trackingNoAbroad, remark: row.remark,
+        weight: row.weight, length: row.length, width: row.width, height: row.height
+      };
       this.title = "编辑箱（国外单号 / 备注）";
       this.open = true;
     },
@@ -357,5 +438,10 @@ export default {
 .add-packages {
   display: flex;
   gap: 8px;
+}
+.size-x {
+  text-align: center;
+  line-height: 36px;
+  color: #909399;
 }
 </style>

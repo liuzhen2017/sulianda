@@ -68,6 +68,18 @@ public class BusiPackage extends BaseEntity {
     @Excel(name = "箱备注", width = 30)
     private String boxRemark;
 
+    /** 所在箱重量 kg(关联 busi_box.weight) */
+    private java.math.BigDecimal boxWeight;
+
+    /** 所在箱长 cm(关联 busi_box.length) */
+    private java.math.BigDecimal boxLength;
+
+    /** 所在箱宽 cm(关联 busi_box.width) */
+    private java.math.BigDecimal boxWidth;
+
+    /** 所在箱高 cm(关联 busi_box.height) */
+    private java.math.BigDecimal boxHeight;
+
     /** 入库时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Excel(name = "入库时间", width = 20, dateFormat = "yyyy-MM-dd HH:mm:ss")

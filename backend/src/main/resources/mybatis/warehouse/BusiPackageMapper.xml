@@ -18,6 +18,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="trackingNoAbroad"    column="tracking_no_abroad"    />
         <result property="boxCategory"    column="box_category"    />
         <result property="boxRemark"    column="box_remark"    />
+        <result property="boxWeight"    column="box_weight"    />
+        <result property="boxLength"    column="box_length"    />
+        <result property="boxWidth"    column="box_width"    />
+        <result property="boxHeight"    column="box_height"    />
         <result property="inDate"    column="in_date"    />
         <result property="inBy"    column="in_by"    />
         <result property="outDate"    column="out_date"    />
@@ -32,6 +36,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <sql id="selectBusiPackageVo">
         select p.id, p.tracking_no, p.express_company, p.cust_id, u.nick_name as cust_name, u.user_name as cust_user_name,
                p.status, p.photos, p.box_id, b.box_no, b.tracking_no_abroad, b.category as box_category, b.remark as box_remark,
+               b.weight as box_weight, b.length as box_length, b.width as box_width, b.height as box_height,
                p.in_date, p.in_by, p.out_date, p.remark, p.created_date, p.updated_date, p.created_by, p.updated_by, p.dept_id
         from busi_package p
         left join sys_user u on u.user_id = p.cust_id
